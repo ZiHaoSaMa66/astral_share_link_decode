@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Astral Link Decoder</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --input-bg: #334155;
+            --text-main: #e2e8f0;
+            --text-muted: #94a3b8;
+            --accent: #818cf8;
+            --accent-hover: #6366f1;
+            --error: #f87171;
+            --success: #4ade80;
+            --code-key: #93c5fd;
+            --code-string: #a5b4fc;
+            --code-number: #fca5a5;
+            --code-bool: #86efac;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+            background-color: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            border: 1px solid #334155;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        h1::before {
+            content: '✦';
+            font-size: 1.2rem;
+        }
+
+        .input-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        label {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        textarea {
+            background-color: var(--input-bg);
+            border: 2px solid transparent;
+            border-radius: 8px;
+            color: var(--text-main);
+            padding: 1rem;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 0.9rem;
+            resize: vertical;
+            min-height: 80px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        textarea:focus {
+            border-color: var(--accent);
+        }
+
+        .actions {
+            display: flex;
+            gap: 1rem;
+        }
+
+        button {
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background-color: var(--accent);
+            color: white;
+            flex: 1;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--accent-hover);
+            transform: translateY(-1px);
+        }
+
+        .btn-secondary {
+            background-color: var(--input-bg);
+            color: var(--text-main);
+        }
+
+        .btn-secondary:hover {
+            background-color: #475569;
+        }
+
+        .output-group {
+            position: relative;
+        }
+
+        .result-box {
+            background-color: #0b1120;
+            border-radius: 8px;
+            padding: 1rem;
+            min-height: 150px;
+            max-height: 500px;
+            overflow: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.85rem;
+            white-space: pre-wrap;
+            word-break: break-all;
+            border: 1px solid #334155;
+        }
+
+        /* Syntax Highlighting */
+        .key { color: var(--code-key); }
+        .string { color: var(--code-string); }
+        .number { color: var(--code-number); }
+        .boolean { color: var(--code-bool); }
+        .null { color: #9ca3af; }
+
+        .status-msg {
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+            min-height: 1.2em;
+        }
+        .status-error { color: var(--error); }
+        .status-success { color: var(--success); }
+
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: rgba(255,255,255,0.1);
+            color: var(--text-muted);
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            border-radius: 4px;
+        }
+        .copy-btn:hover {
+            background: rgba(255,255,255,0.2);
+            color: white;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #64748b;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Astral Link Decoder</h1>
+    
+    <div class="input-group">
+        <label for="inputStr">输入链接 (astral://...) 或 Base64 Code</label>
+        <textarea id="inputStr" placeholder="粘贴 astral://room?code=... 或直接粘贴加密字符串"></textarea>
+    </div>
+
+    <div class="actions">
+        <button class="btn-secondary" onclick="clearAll()">Clear</button>
+        <button class="btn-primary" onclick="decodeAstral()">
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+            Decode
+        </button>
+    </div>
+
+    <div class="output-group">
+        <label>Result (JSON)</label>
+        <button class="copy-btn" onclick="copyResult()">Copy JSON</button>
+        <div id="output" class="result-box"></div>
+        <div id="status" class="status-msg"></div>
+    </div>
+</div>
+
+<script>
+    async function decodeAstral() {
+        const input = document.getElementById('inputStr').value.trim();
+        const outputDiv = document.getElementById('output');
+        const statusDiv = document.getElementById('status');
+        
+        if (!input) {
+            showError("请输入内容");
+            return;
+        }
+
+        try {
+            statusDiv.textContent = "正在处理...";
+            statusDiv.className = "status-msg";
+
+            let code = input;
+            if (input.startsWith("astral://")) {
+                try {
+                    const url = new URL(input);
+                    const params = new URLSearchParams(url.search);
+                    code = params.get("code");
+                    if (!code) throw new Error("链接中未找到 code 参数");
+                } catch (e) {
+                    if(input.includes("code=")) {
+                        code = input.split("code=")[1].split("&")[0];
+                    }
+                }
+            }
+
+            if (!code) throw new Error("无效的输入数据");
+
+            let base64Str = code.replace(/-/g, '+').replace(/_/g, '/');
+            
+            const padding = 4 - (base64Str.length % 4);
+            if (padding !== 4) {
+                base64Str += "=".repeat(padding);
+            }
+
+            const binaryString = atob(base64Str);
+
+            const bytes = new Uint8Array(binaryString.length);
+            for (let i = 0; i < binaryString.length; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+
+            const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+            const decompressedStr = await new Response(stream).text();
+
+            try {
+                const jsonObj = JSON.parse(decompressedStr);
+                outputDiv.innerHTML = syntaxHighlight(jsonObj);
+                showSuccess("解码成功");
+            } catch (jsonErr) {
+                outputDiv.textContent = decompressedStr;
+                showSuccess("解码成功 (非 JSON 格式)");
+            }
+
+        } catch (err) {
+            console.error(err);
+            showError("解码失败: " + err.message);
+            outputDiv.textContent = "// 解析错误";
+        }
+    }
+
+    function syntaxHighlight(json) {
+        if (typeof json != 'string') {
+            json = JSON.stringify(json, null, 2);
+        }
+        json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+            let cls = 'number';
+            if (/^"/.test(match)) {
+                if (/:$/.test(match)) {
+                    cls = 'key';
+                } else {
+                    cls = 'string';
+                }
+            } else if (/true|false/.test(match)) {
+                cls = 'boolean';
+            } else if (/null/.test(match)) {
+                cls = 'null';
+            }
+            return '<span class="' + cls + '">' + match + '</span>';
+        });
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('status');
+        el.textContent = msg;
+        el.className = "status-msg status-error";
+    }
+
+    function showSuccess(msg) {
+        const el = document.getElementById('status');
+        el.textContent = msg;
+        el.className = "status-msg status-success";
+    }
+
+    function clearAll() {
+        document.getElementById('inputStr').value = '';
+        document.getElementById('output').textContent = '';
+        document.getElementById('status').textContent = '';
+    }
+
+    function copyResult() {
+        const output = document.getElementById('output');
+        const text = output.innerText;
+        if (!text || text.startsWith("//")) return;
+        
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.querySelector('.copy-btn');
+            const originalText = btn.textContent;
+            btn.textContent = "Copied!";
+            setTimeout(() => btn.textContent = originalText, 2000);
+        });
+    }
+</script>
+
+</body>
+</html>
