@@ -1,0 +1,2 @@
+# astral_share_link_decode
+解码Astral的分享链接
